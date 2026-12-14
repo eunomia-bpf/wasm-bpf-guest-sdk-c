@@ -293,6 +293,33 @@ static void bpf_buffer__free(struct bpf_buffer* buffer) {
     free(buffer);
 }
 
+/// Event-driven helper: open a buffer on `events` (a ring buffer or perf
+/// event array map) and keep polling it, calling `handler(ctx, data, size)`
+/// for every event. The guest program only has to write the handler.
+///
+/// The loop returns 0 once `*exiting` is true (checked after every poll, so
+/// the handler can set it through `ctx`), or the first negative poll result.
+/// Pass NULL for `exiting` to poll until a poll fails. `timeout_ms <= 0` uses
+/// POLL_TIMEOUT_MS. Returns -ENOMEM if the buffer cannot be allocated.
+static int bpf_buffer__run_event_loop(struct bpf_map* events,
+                                      bpf_buffer_sample_fn handler,
+                                      void* ctx,
+                                      int timeout_ms,
+                                      const volatile bool* exiting) {
+    struct bpf_buffer* buffer = bpf_buffer__open(events, handler, ctx);
+    if (!buffer)
+        return -ENOMEM;
+    int res = 0;
+    while (!(exiting && *exiting)) {
+        res = bpf_buffer__poll(buffer, timeout_ms);
+        if (res < 0)
+            break;
+        res = 0;
+    }
+    bpf_buffer__free(buffer);
+    return res;
+}
+
 static int bpf_program__set_autoload(struct bpf_program* prog, bool autoload) {
     // TODO: implement
     prog->autoattach = autoload;

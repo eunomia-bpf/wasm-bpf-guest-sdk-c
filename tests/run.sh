@@ -11,6 +11,11 @@ cc=${CC:-cc}
     -Wno-pointer-to-int-cast \
     "$root/tests/test_attach_dispatch.c" -o "$build_dir/test_attach_dispatch"
 "$build_dir/test_attach_dispatch"
+"$cc" -std=c11 -O2 -Wall -Wextra -Werror \
+    -Wno-attributes -Wno-unused-parameter -Wno-unused-function \
+    -Wno-pointer-to-int-cast \
+    "$root/tests/test_event_loop.c" -o "$build_dir/test_event_loop"
+"$build_dir/test_event_loop"
 
 if [ -n "${WASI_SYSROOT:-}" ]; then
     wasi_cc=${WASI_CC:-clang}

@@ -18,3 +18,30 @@ retains `bpf_object__attach_skeleton()` imports
 `wasm_bpf.wasm_attach_bpf_program_fd` even when it selects the legacy path at
 runtime. Such guests therefore require a wasm-bpf runtime containing the fd
 attach host function from wasm-bpf #160/#163.
+
+## Event-driven programs
+
+`bpf_buffer__run_event_loop(map, handler, ctx, timeout_ms, exiting)` opens a
+buffer on a ring buffer or perf event array map and keeps polling it, so a
+guest program only writes the handler that receives each event:
+
+```c
+static int handle_event(void* ctx, void* data, size_t size) {
+    const struct event* e = data;
+    printf("%d %s\n", e->pid, e->comm);
+    return 0;
+}
+
+int main(void) {
+    struct bootstrap_bpf* skel = bootstrap_bpf__open_and_load();
+    if (!skel || bootstrap_bpf__attach(skel))
+        return 1;
+    return bpf_buffer__run_event_loop(skel->maps.rb, handle_event, NULL, 0,
+                                      NULL);
+}
+```
+
+The loop returns 0 once `*exiting` is true (it is checked after every poll,
+so the handler can set it through `ctx`), or the first negative poll result.
+Pass `NULL` for `exiting` to poll until a poll fails; a `timeout_ms` of 0 or
+less uses `POLL_TIMEOUT_MS`.
