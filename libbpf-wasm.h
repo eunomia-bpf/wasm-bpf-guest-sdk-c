@@ -112,7 +112,8 @@ struct bpf_object_skeleton {
 */
 static void bpf_set_prog_attach_target(struct bpf_program* prog,
                                        char* attach_target) {
-    strncpy(prog->attach_target, attach_target, sizeof(prog->attach_target));
+    strncpy(prog->attach_target, attach_target, sizeof(prog->attach_target) - 1);
+    prog->attach_target[sizeof(prog->attach_target) - 1] = '\0';
     prog->attach_by_fd = false;
 }
 
